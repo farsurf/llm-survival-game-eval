@@ -14,6 +14,11 @@ READ THIS FIRST: THE PUBLIC GAME IS NOT QUITE WHAT WE TESTED ON
 - The kit plays a frozen copy of the game, https://ktlo.farsurf.com/pin8d01/ (the release of 18 December 2026), so
   updates to the public game do not change your results. It is not the exact version of our 21 published runs: it shows
   an AI a little less than that version did (for example, not the day multiplier).
+- One fix went into the frozen copy on 20 December 2026. Before it, the zombie holding the key to the school library
+  (where Dr. Reyes is), the aquarium cold room or the fairground office was locked back behind its door when it came
+  out, so those three serum steps could not be finished. Nothing else in the frozen copy changed. A run on the frozen
+  copy from before the fix is not comparable with one after it; our 21 published runs were played before the fault
+  existed. You do not need a new kit: the address is the same.
 
 
 WHAT YOU NEED
