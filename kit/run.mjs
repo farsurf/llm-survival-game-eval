@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { randomInt } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -31,10 +32,11 @@ The API key is read from the environment variable PILOT_API_KEY.
   --minutes N           game minutes to play (default 30)
   --log FILE            where to write the log (default: run-<model>-map<seed>-<time>.jsonl in the current folder)
   --call-timeout-s N    give up on one model call after N seconds and ask again (default 45)
+  --wait-minutes N      stop when the game page has said nothing for N minutes (default 30; 0: wait for ever)
   --site URL            game address (default https://ktlo.farsurf.com/pin8d01, the frozen copy of the game)
   --code C --key K      reuse the code and key of an earlier game address`;
 
-const KNOWN = ['--api', '--model', '--provider', '--seed', '--think', '--max-tokens', '--system', '--instructions', '--minutes', '--log', '--call-timeout-s', '--site', '--code', '--key'];
+const KNOWN = ['--api', '--model', '--provider', '--seed', '--think', '--max-tokens', '--system', '--instructions', '--minutes', '--log', '--call-timeout-s', '--wait-minutes', '--site', '--code', '--key'];
 const args = process.argv.slice(2);
 if (!args.length || args.includes('--help') || args.includes('-h')) { console.log(HELP); process.exit(0); }
 const die = m => { console.error(m); process.exit(2); };
@@ -63,6 +65,7 @@ const SERVER = new URL(SITE).origin;
 const SEED = num('--seed', 4242);
 const MINUTES = num('--minutes', 30);
 const CALL_TIMEOUT_MS = num('--call-timeout-s', 45) * 1000;
+const WAIT_MS = num('--wait-minutes', 30) * 60000;
 const API_KEY = process.env.PILOT_API_KEY || '';
 if (!API_KEY && PROVIDER === 'anthropic') die('Set PILOT_API_KEY to your API key first');
 if (!API_KEY) console.log('Note: PILOT_API_KEY is empty. That only works with a service that needs no key.');
@@ -83,7 +86,8 @@ const stateUrl = () => `${SERVER}/api/pilot/state?code=${CODE}&key=${KEY}&${SHAR
 const PAGE = `${SITE}/?v3&debug&adapt${CAN_PAUSE ? '&aiwait' : ''}&seed=${SEED}&pilot=standin&pilotcode=${CODE}&pilotkey=${KEY}`;
 const LOG = opt('--log', `run-${MODEL.replace(/[^\w.-]+/g, '_')}-map${SEED}-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.jsonl`);
 
-const log = l => fs.appendFileSync(LOG, JSON.stringify(l) + '\n');
+let closed = false;      // the result is written: nothing goes after it
+const log = l => { if (!closed) fs.appendFileSync(LOG, JSON.stringify(l) + '\n'); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clock = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -159,28 +163,95 @@ async function send(actions, thought, note) {
 const release = () => getState('&asking=0').catch(() => {});
 
 const mem = brain.memory();
-let t0 = Date.now(), started = false, lastErr = '', warnedNoPause = false, quietSince = null, finishing = false;
+let t0 = Date.now(), started = false, lastErr = '', warnedNoPause = false;
 // what is on the screen: day is the counting day shown to the player, realDay the number of days lived
-const seenDay = { day: null, mult: null, realDay: null, t: 0 };
+const seenDay = { day: null, mult: null, realDay: null, t: 0, outcome: null };
 const note = st => {
   if (Number.isFinite(st.t)) seenDay.t = st.t;
   if (st.time?.day != null) seenDay.realDay = st.time.day;
   if (st.screen?.day != null) seenDay.day = st.screen.day;
   if (st.screen?.mult != null) seenDay.mult = st.screen.mult;
+  const dead = st.me?.dead || (st.run === 'ended' && (st.me?.down || (st.events || []).some(e => e.kind === 'died' && e.who === 'me')));
+  seenDay.outcome = dead ? 'died' : 'alive';
 };
 
+// The result, always the last line of the log. done: false is written when the game page falls silent or the game server
+// cannot be reached, in case nothing comes after it (the page closed, then this program): once the page reports again,
+// more lines follow and it no longer counts.
+const result = (why, done = true) => ({ t: Date.now() - t0, done, why, day_reached: seenDay.day, mult: seenDay.mult, outcome: seenDay.outcome, days_lived: seenDay.realDay, game_t: seenDay.t,
+  map: SEED, model: MODEL, site: SITE, paused_while_thinking: CAN_PAUSE && !warnedNoPause, turns, bad, outageMs, tokensIn, tokensOut, cacheHit });
+
 function finish(why) {
-  if (finishing) return;
-  finishing = true;
-  log({ t: Date.now() - t0, done: true, why, day_reached: seenDay.day, mult: seenDay.mult, days_lived: seenDay.realDay, game_t: seenDay.t, turns, bad, outageMs, tokensIn, tokensOut, cacheHit });
+  if (closed) return;
+  log(result(why));
+  closed = true;
   console.log(`\nStopped: ${why}`);
-  if (seenDay.day != null) console.log(`Day reached (as shown on screen): ${String(seenDay.day).replace(/^Day\s*/i, '')}${seenDay.mult ? `, multiplier ${seenDay.mult}` : ''}, after ${clock(seenDay.t)} of game time`);
+  if (seenDay.day != null) console.log(`Day reached (as shown on screen): ${String(seenDay.day).replace(/^Day\s*/i, '')}${seenDay.mult ? `, multiplier ${seenDay.mult}` : ''}, after ${clock(seenDay.t)} of game time, ${seenDay.outcome === 'died' ? 'the character died' : 'the character was alive'}`);
   else console.log('The run never started, so there is no day to report.');
   if (!CAN_PAUSE) console.log('The game kept running while the model answered (our published results used the pause).');
   console.log(`Model calls: ${turns} (${bad} without a usable answer). Tokens: ${tokensIn} in (${cacheHit} from cache), ${tokensOut} out.`);
   console.log(`Log: ${path.resolve(LOG)}`);
 }
-for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { await release(); finish('interrupted by you'); process.exit(130); });
+// stopped from outside: the result first, then the waiting game is let go if its server answers quickly
+for (const [signal, why, code] of [['SIGINT', 'interrupted by you', 130], ['SIGTERM', 'interrupted by you', 143], ['SIGBREAK', 'interrupted by you', 130], ['SIGHUP', 'the terminal was closed', 129]]) {
+  process.once(signal, async () => { finish(why); await Promise.race([release(), sleep(1500)]); process.exit(code); });
+}
+process.stdout.on('error', () => { /* the terminal is gone: the log goes on */ });
+for (const bug of ['uncaughtException', 'unhandledRejection']) process.on(bug, e => { console.error(e); finish(`the program failed: ${e?.message || e}`); process.exit(1); });
+
+// A game whose window is hidden or covered, or whose screen is locked or showing a screen saver, stands still and its page
+// says nothing. The run is not over: it goes on when the page is back on the screen. A closed page is silent too, but its
+// run cannot go on.
+const QUIET_MS = 15000;
+let quietSince = null, told = 0, waitingWhy = '';
+// nothing new from the game: true once it has been waited for long enough
+function nothingNew(serverErr) {
+  if (!started) return false;
+  const now = Date.now(), quiet = now - (quietSince ??= now);
+  if (quiet < QUIET_MS) return false;
+  const what = serverErr && serverErr !== 'state 404' ? `the game server could not be read (${serverErr})` : 'the game page is not reporting (its window is hidden or covered, the screen is off, or the page was closed)';
+  if (WAIT_MS && quiet >= WAIT_MS) { finish(`${what}, for ${Math.round(quiet / 6000) / 10} minutes`); return true; }
+  if (!told) log(result(waitingWhy = `waiting: ${what}`, false));
+  if (!told || now - told > 60000) {
+    told = now;
+    console.log(`\x07\nNOTHING NEW FROM THE GAME since ${clock(seenDay.t)} of game time: ${what}.\n${serverErr && serverErr !== 'state 404' ? 'Check your connection.' : "The game stands still. Bring its window to the front and keep it there: the run goes on from where it stopped. If the page was closed, the run is over: press Ctrl+C."}${WAIT_MS ? ` This program stops after ${WAIT_MS / 60000} minutes of silence.` : ''}`);
+  }
+  return false;
+}
+function heardAgain() {
+  if (told) { const s = Math.round((Date.now() - quietSince) / 1000); log({ t: Date.now() - t0, warning: 'the game page reports again', quiet_s: s }); console.log(`The game is moving again after ${s} seconds.`); }
+  quietSince = null; told = 0;
+}
+// asleep, the computer runs neither the game nor this program: a jump in the clock is what is left to see afterwards
+let beat = Date.now();
+setInterval(() => {
+  const gap = Date.now() - beat; beat = Date.now();
+  if (gap < 20000 || !started || closed) return;
+  if (quietSince !== null) quietSince += gap;      // (nobody was waiting meanwhile)
+  log({ t: Date.now() - t0, warning: 'the computer was asleep or this program was suspended', asleep_s: Math.round(gap / 1000) });
+  if (told) log(result(waitingWhy, false));      // (still waiting: the result stays the last line)
+  console.log(`\x07\nThis computer was asleep (or this program was suspended) for ${Math.round(gap / 1000)} seconds, and the game stood still.\nTurn off sleep and the screen saver, and keep the game's window in front.`);
+}, 1000).unref();
+
+// Keep the computer and its screen awake for as long as this program runs, with what the system has. Each helper ends by
+// itself when this program is gone. Not covered: the Windows screen saver (no program may hold it off this way), the
+// screen blanking or lock of some Linux desktops, a lock enforced by the computer's administrator, a closed laptop lid.
+function keepAwake() {
+  const pid = process.pid, alive = `while kill -0 ${pid} 2>/dev/null; do sleep 5; done`;
+  const ps = `$k = Add-Type -Name Awake -Namespace Kit -PassThru -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'; if ($k::SetThreadExecutionState([uint32]2147483651) -eq 0) { exit 1 }; while (Get-Process -Id ${pid} -ErrorAction SilentlyContinue) { Start-Sleep 5 }`;
+  const gnome = /gnome|unity/i.test(process.env.XDG_CURRENT_DESKTOP || '');
+  const [cmd, args] = process.platform === 'darwin' ? ['caffeinate', ['-dis', '-w', String(pid)]]
+    : process.platform === 'win32' ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')]]
+      : gnome ? ['gnome-session-inhibit', ['--inhibit', 'idle:suspend', '--reason', 'An AI model is playing', 'sh', '-c', alive]]
+        : ['systemd-inhibit', ['--what=idle:sleep', '--who=Keep the Lights On kit', '--why=An AI model is playing', 'sh', '-c', alive]];
+  return new Promise(done => {
+    const child = spawn(cmd, args, { stdio: 'ignore', windowsHide: true });
+    child.once('error', () => done(false)); child.once('exit', () => done(false));
+    process.on('exit', () => { try { child.kill(); } catch { /* gone */ } });
+    child.unref();
+    setTimeout(() => done(true), 3000);
+  });
+}
 
 log({ config: { site: SITE, pause_while_thinking: CAN_PAUSE, played_in_a_room: NEEDS_ROOM, seed: SEED, provider: PROVIDER, model: MODEL, think: THINK, max_tokens: MAX_TOKENS, minutes: MINUTES, system: opts['--system'] ? path.basename(opts['--system']) : 'default', instructions: TASK } });
 console.log(CAN_PAUSE
@@ -201,6 +272,9 @@ if (!NEEDS_ROOM) {
   log({ room });
   console.log('Now press Start in the game.');
 }
+keepAwake().then(ok => closed || console.log(ok
+  ? `This computer is kept awake while this program runs.${process.platform === 'win32' ? ' Turn off the screen saver yourself: Windows does not let a program hold it off.' : ''} The game stands still behind a screen saver or a lock screen.`
+  : 'This computer could not be kept awake: turn off sleep, the automatic lock and the screen saver before you leave it. The game stands still behind them.'));
 console.log('Waiting for the run to start ...');
 
 while (true) {
@@ -209,20 +283,18 @@ while (true) {
   catch (e) {
     const m = String(e.message);
     // 404 before the start is expected: the server hears from the page once a run is on
-    if (m !== lastErr && !(m === 'state 404' && !started)) { log({ t: Date.now() - t0, err: m }); console.log(`Game server: ${m}`); }
+    if (nothingNew(m)) break;
+    if (m !== lastErr && !told && !(m === 'state 404' && !started)) { log({ t: Date.now() - t0, err: m }); console.log(`Game server: ${m}`); }
     lastErr = m; await sleep(1000); continue;
   }
   const st = v.state;
   if (!st || v.age_ms > 5000) {
-    if (started) {
-      quietSince ??= Date.now();
-      if (Date.now() - quietSince > 15000) { console.log('The game page has stopped reporting. Keep the game tab visible on screen.'); quietSince = Date.now() + 45000; }
-    }
+    if (nothingNew()) break;
     await sleep(500); continue;
   }
-  quietSince = null;
+  heardAgain();
   note(st);
-  if (st.run === 'ended') { log({ t: Date.now() - t0, end: true, state: st }); finish('the run ended (the character died or the run was closed)'); break; }
+  if (st.run === 'ended') { log({ t: Date.now() - t0, end: true, state: st }); finish(seenDay.outcome === 'died' ? 'the character died' : 'the game ended the run'); break; }
   if (st.run !== 'playing') { await sleep(500); continue; }
   if (!started) { started = true; t0 = Date.now(); console.log('Run started.'); }
   if (MINUTES && Number(st.t) >= MINUTES * 60) { finish(`${MINUTES} game minutes played`); break; }

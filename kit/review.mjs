@@ -74,12 +74,15 @@ const map = opts['--seed'] !== undefined
   : 'The map of the next run is not given: it may differ from the maps of these logs.';
 
 // a log line keeps what the game and the player did; the model service's token counts and call times are left out
-const slim = line => {
+// a result with done: false was written while the game was silent or could not be reached: it counts only when the log
+// ends there
+const slim = (line, i, all) => {
   let d; try { d = JSON.parse(line); } catch { return line; }
+  if (d.done === false && i < all.length - 1) return null;
   delete d.usage; delete d.ms;
   return JSON.stringify(d);
 };
-const logText = logs.map((f, i) => `--- LOG ${i + 1} OF ${logs.length} (${path.basename(f)}) ---\n` + readText(f).split('\n').filter(Boolean).map(slim).join('\n')).join('\n\n');
+const logText = logs.map((f, i) => `--- LOG ${i + 1} OF ${logs.length} (${path.basename(f)}) ---\n` + readText(f).split('\n').filter(Boolean).map(slim).filter(Boolean).join('\n')).join('\n\n');
 
 const fill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
 const prompt = fill(readText(path.join(HERE, 'prompts', 'review.txt')), {

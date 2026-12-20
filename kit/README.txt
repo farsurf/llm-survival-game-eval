@@ -62,7 +62,12 @@ STEP BY STEP
 
 6. Press "Play", without changing the character or anything else. Keep the game tab visible on screen: not minimized,
    not behind another tab, and not covered by another window. A hidden or covered game stops completely, model or no
-   model, so nothing you measure then means anything. Leave the keyboard and mouse alone in the game.
+   model, until it is back on the screen. Leave the keyboard and mouse alone in the game.
+   BEFORE YOU LEAVE THE COMPUTER, turn off the screen saver, the automatic lock and sleep: the game stops behind them
+   too. While it runs, the program asks the system to keep the computer and its screen awake and says whether that
+   worked (macOS: caffeinate; Windows: SetThreadExecutionState; Linux: systemd-inhibit or gnome-session-inhibit). That
+   does not hold off the Windows screen saver, the screen blanking or lock of some Linux desktops, a lock enforced by
+   the computer's administrator, or a closed laptop lid.
 
 7. The terminal prints one line per decision, for example:
 
@@ -72,6 +77,12 @@ STEP BY STEP
    real time. The difference between the game clocks of two lines is mostly the time the character spent carrying out
    the previous actions, not the model's thinking. After 30 game minutes, or when the character dies, it prints the day
    reached. Ctrl+C stops early. Expect a little over 30 minutes.
+
+   If the game stops moving because its window is hidden or the screen is off, the terminal beeps and says so after
+   about 20 seconds. Nothing is lost: bring the window back to the front and the run goes on from where it stopped. If
+   the page was closed, that run is over: stop the program with Ctrl+C, which writes the result, and start again. After
+   30 minutes without a word from the game the program writes the result and stops by itself (--wait-minutes N changes
+   that, 0 waits for ever). If the computer slept, it says so when it wakes.
 
 The program checks the game each time it starts. If the game you open cannot pause while your model thinks, or needs a
 room, it says so and tells you what to press instead. Follow what it prints.
@@ -139,8 +150,25 @@ Each unusable answer is still a paid call.
 THE LOG
 -------
 Each run writes run-<model>-map<seed>-<time>.jsonl in the folder you started it from (or --log FILE). One JSON line per
-decision: the actions, the model's short "thought", the token usage and the game numbers. The last line has the result.
-Your API key is not in it.
+decision: the actions, the model's short "thought", the token usage and the game numbers. Your API key is not in it.
+
+The last line has the result, however the run ended:
+
+  day_reached, mult         the day and the multiplier shown on screen: the score
+  outcome                   "alive" or "died"
+  why                       why the run ended: the game minutes were played, the character died, you stopped it, the
+                            game page went silent, 10 unusable answers in a row ...
+  game_t                    seconds of game time played (1800 is 30 minutes)
+  map, model, site          what was played
+  paused_while_thinking     false when this game cannot pause, or when the program printed the WARNING that it kept
+                            running while your model answered; otherwise true
+  done                      true; false when the program was cut off while it waited for a game that was silent or could
+                            not be reached
+
+A run that was cut off in any other way that leaves the program no time (power loss, a forced kill) has no such line.
+Its last decision line still has "game": "hud_day", "mult" and "t" as they were when the model was last asked.
+In logs from older copies of the kit, the last line has day_reached, mult and why, but no outcome; the map, model and
+site are in the first line ("config": "seed", "model", "site").
 
 
 LEARN FROM YOUR OWN RUNS: review.mjs
@@ -188,6 +216,8 @@ IF SOMETHING GOES WRONG
 - "model 401" or "model 403": the API key is wrong or has no access.
 - "model 404": check --api and --model.
 - "model 400" mentioning reasoning_effort or thinking: add --think none.
-- "The game page has stopped reporting": bring the game tab and its window back to the front.
+- "NOTHING NEW FROM THE GAME": if it says the game page is not reporting, bring the game tab and its window back to the
+  front, and turn off the screen saver, the automatic lock and sleep (step 6). If it says the game server could not be
+  read, check your connection.
 
 node run.mjs --help lists every option. brain.cjs holds the rules for when the model is asked.

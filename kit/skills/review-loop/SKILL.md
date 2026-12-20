@@ -25,7 +25,10 @@ and models. If `review.mjs` fails, report its error and stop; do not put a plan 
    - Its first line, `config`, holds the run's settings: `site`, `provider`, `model`, `think`, `max_tokens`, `seed`,
      `minutes`, `system` (the name of its own system prompt file, or "default") and `instructions` (the text of the task
      it was given, not a file name). Its last line, `done`, holds the result: `day_reached` (the counting day on the HUD,
-     the score), `mult` and `why`.
+     the score), `mult`, `why` and, in newer logs, `outcome` ("alive" or "died"). If the last line has `done: false`, the
+     program was cut off while it waited for the game, which had gone silent or could not be reached; its numbers are the
+     last ones the game showed. Only the last line counts: a `done: false` line with more lines after it is not a result.
+     If the last line has no `done`, the program was cut off: say that the log holds no result.
    - A log without a `config` line (an older form): its seed is the number after "map" in the file name; the rest of
      the name says which model played, but it may not be the name the service uses; it records no other settings. Its
      result is a `stopped` line (its value says why the run ended; `game.hud_day`, `game.mult`) or an `end` line (the
@@ -74,10 +77,14 @@ and models. If `review.mjs` fails, report its error and stop; do not put a plan 
    - A run takes more than 30 minutes, longer than many command time limits: start it in the background, or let the
      user run the command in their own terminal.
    - `run.mjs` prints a game address and waits. The user opens it in a desktop browser, presses Play and keeps the game
-     tab visible until the run ends; you cannot do this for them. Pass the address on exactly as printed: its `pilotkey`
+     tab visible until the run ends; you cannot do this for them. Tell them to turn off the screen saver, the automatic
+     lock and sleep first: the game stands still behind them. Pass the address on exactly as printed: its `pilotkey`
      is the game's connection code, not the API key. If `run.mjs` prints other steps (for example making a room and
      typing its code into the terminal), pass them on and follow what it prints. A program in the background cannot
      read what is typed: if it asks for input, stop it and let the user run the command in their own terminal.
+   - If `run.mjs` prints that there is nothing new from the game, or that the computer was asleep, tell the user at once
+     what it says and what it asks them to do. If the game's window was hidden or the computer slept, the run goes on once
+     the window is back in front.
    - Let it run to its end; it writes a new log.
 
 5. **Compare.** Report, for the reviewed run and the new run: the counting day, the multiplier and why the run ended
