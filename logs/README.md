@@ -2,6 +2,9 @@
 
 One file per run, 21 in all: `map<seed>_<model>.jsonl`. Each line is one JSON object. Lines are in time order.
 
+These runs were played on the game as it was on 11 December 2026, with the rulebook in [`prompts/`](../prompts/). The kit
+plays a later version, so do not compare its scores with these.
+
 ## Decision lines (one per model call)
 
 | Field | Meaning |

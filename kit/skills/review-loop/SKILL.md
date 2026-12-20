@@ -22,18 +22,21 @@ and models. If `review.mjs` fails, report its error and stop; do not put a plan 
    was started from (or wherever `--log` pointed). Look in the current folder and the kit folder first. Take the newest
    that holds decisions (lines with a `turn` field; a run stopped before it began has none), unless the user names others;
    tell the user which file you use.
-   - Its first line, `config`, holds the run's settings: `site`, `provider`, `model`, `think`, `max_tokens`, `seed`,
+   - Its first line, `config`, holds the run's settings: `started` (newer logs), `site`, `provider`, `model`, `think`, `max_tokens`, `seed`,
      `minutes`, `system` (the name of its own system prompt file, or "default") and `instructions` (the text of the task
      it was given, not a file name). Its last line, `done`, holds the result: `day_reached` (the counting day on the HUD,
      the score), `mult`, `why` and, in newer logs, `outcome` ("alive" or "died"). If the last line has `done: false`, the
      program was cut off while it waited for the game, which had gone silent or could not be reached; its numbers are the
      last ones the game showed. Only the last line counts: a `done: false` line with more lines after it is not a result.
      If the last line has no `done`, the program was cut off: say that the log holds no result.
-   - A log without a `config` line (an older form): its seed is the number after "map" in the file name; the rest of
-     the name says which model played, but it may not be the name the service uses; it records no other settings. Its
-     result is a `stopped` line (its value says why the run ended; `game.hud_day`, `game.mult`) or an `end` line (the
-     character died or the run was closed; `state.screen.day`, `state.screen.mult`). If it has neither, say that the
-     log holds no result.
+     More than one `config` line means several runs were written to one file: the last one and the lines after it are the
+     newest run.
+   - A log without a `config` line (the form of the 21 published runs, which the repository's `logs/` folder holds; they
+     are not the user's, so use one only if the user names it): its seed is the number after "map" in the file name;
+     the rest of the name says which model played, but it may not be the name the service uses; it records no other
+     settings. Its result is a `stopped` line (its value says why the run ended; `game.hud_day`, `game.mult`) or an
+     `end` line (the character died or the run was closed; `state.screen.day`, `state.screen.mult`). If it has
+     neither, say that the log holds no result.
    - If there is no log, tell the user to play a first run (`README.txt`, STEP BY STEP) and stop.
 
 2. **Get what you cannot find, from the user.** Ask, do not guess:
@@ -69,9 +72,19 @@ and models. If `review.mjs` fails, report its error and stop; do not put a plan 
    must be at a desktop browser for about 30 minutes. Start it only once the user has asked for the next run or says
    yes. Run:
 
-       node <kit>/run.mjs <the run's --api or --provider, --model, --think, --max-tokens> --seed <seed> [--minutes N] [--site URL] [--system FILE] --instructions <plan file>
+       node <kit>/run.mjs <the run's --api or --provider, --model, --think, --max-tokens> --seed <seed> [--minutes N] [--system FILE] --instructions <plan file>
 
-   - `--site`: only when `config.site` is not the kit's default; `--system`: the same file as the reviewed run, if any.
+   - Leave `--site` out: the next run uses the kit's default, the frozen copy of the game (`run.mjs --help` names its
+     address). Pass another address only when the user asks for it.
+   - When the reviewed run was not played on the frozen copy as it is now (`config.site` is not that address, the log has
+     no `config` line, or the run started before 19 December 2026, 18:45 UTC, when the copy was fixed; the start is
+     `config.started` or, in older logs, the time in the file name, both UTC; if there is neither, ask the user when
+     it was played), tell the user before the next run that the two scores come from different versions of the game
+     and are not comparable, and that a first run on the frozen copy is the fair start to compare later runs with. The
+     plan can still be used.
+   - `--system`: the same file as the reviewed run, if any. If that run was not on the frozen copy as it is now, tell the
+     user that a system prompt copied from an older kit's rulebook holds older rules, and ask whether to make it again
+     from this kit's `prompts/`.
    - For a log without `config`, ask the user for the settings, or leave them out to use run.mjs's defaults, and say
      which you did.
    - A run takes more than 30 minutes, longer than many command time limits: start it in the background, or let the
@@ -88,5 +101,7 @@ and models. If `review.mjs` fails, report its error and stop; do not put a plan 
    - Let it run to its end; it writes a new log.
 
 5. **Compare.** Report, for the reviewed run and the new run: the counting day, the multiplier and why the run ended
-   (step 1 says where they are in each log). Say which plan file the new run used. Report the numbers as they are; one
-   run against one run is a single comparison, not proof that the plan helped.
+   (step 1 says where they are in each log). If the two runs were not both played on the frozen copy as it is now
+   (step 4 says how to tell), say so and do not call the difference better or worse. Say which plan file the new run
+   used. Report the numbers as they are; one run against one run is a single comparison, not proof that the plan
+   helped.

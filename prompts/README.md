@@ -1,7 +1,12 @@
 # The system prompt, word for word
 
-Every model in the test was given the same text before every decision. These are the files the runs used, unchanged
-(the kit reads the same files from `kit/prompts/`).
+Every model in the 21 published runs was given the same text before every decision. The files in this folder are the
+ones those runs used, unchanged.
+
+The kit does not read this folder. It reads [`kit/prompts/`](../kit/prompts/), the rulebook of the frozen copy of the
+game it plays (https://ktlo.farsurf.com/pin8d01/, the release of 18 December 2026). `manual.txt` and `task.txt` are the
+same in both; `guide.md` differs in a few lines, where the rules of the serum steps and of circuit boards changed. The
+line, word and token counts below are those of this folder.
 
 | File | What it is |
 |---|---|

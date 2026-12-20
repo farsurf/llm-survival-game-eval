@@ -5,9 +5,10 @@
 **[Read the full report, with a side-by-side replay of all 21 runs →](https://ktlo-eval.farsurf.com/results/)**
 
 Seven AI models each played the same zombie survival game, **Keep the Lights On: Zombie Town**
-([play it](https://ktlo.farsurf.com)), alone, for 30 minutes of game time, on three maps. This repository holds
+([play today's public version](https://ktlo.farsurf.com), which has changed since), alone, for 30 minutes of game time,
+on three maps. This repository holds
 everything behind the results: the system prompt word for word, the decision logs of all 21 runs, the results
-table, the full recordings, and a kit to run your own model the same way.
+table, the full recordings, and a kit to run your own model the same way on a frozen copy of a later version.
 
 Results page: **https://ktlo-eval.farsurf.com/**
 
@@ -46,13 +47,21 @@ model per map show a clear spread, not a statistical ranking.
 
 | Path | Contents |
 |---|---|
-| [`prompts/`](prompts/) | The system prompt every model was given, word for word: the manual (`manual.txt`), the player's guide (`guide.md`) and the task (`task.txt`), and how they are put together. |
+| [`prompts/`](prompts/) | The system prompt every model was given in the 21 runs, word for word: the manual (`manual.txt`), the player's guide (`guide.md`) and the task (`task.txt`), and how they are put together. |
 | [`logs/`](logs/) | The decision logs of the 21 runs, one JSON line per decision: what the model chose, the short reason it wrote, the game state, token usage. Fields are described in [`logs/README.md`](logs/README.md). |
 | [`results.csv`](results.csv) | One row per run: model, map, day reached, alive at the end or died, multiplier, decisions, tokens, cost, and the names of its log and recording. |
-| [`kit/`](kit/) | The reproduction kit: run your own model in the game with the same rulebook, task and turn-taking rules. |
+| [`kit/`](kit/) | The reproduction kit: run your own model on a frozen copy of a later version of the game, with that copy's rulebook and the same task and turn-taking rules. |
 | [Releases](../../releases) | Full recordings of the 21 runs, start to finish (MP4, about 5.5 GB in all), and `kit.zip`. |
 
 ## Run your own model
+
+**Which version you play.** The kit plays a frozen copy of the game, https://ktlo.farsurf.com/pin8d01/ (the release of
+18 December 2026), not the public game linked at the top, which keeps changing. The 21 published runs were played on an
+earlier version, the game as it was on 11 December 2026: the serum steps and circuit boards worked differently then, and
+so did the rulebook. Do not compare a score from the kit with the table above. Scores from the kit are comparable with
+each other when both runs were played on the frozen copy after its fix of 19 December 2026, 18:45 UTC.
+
+**If your kit folder has no `review.mjs`, it is an old kit: download it again.** Old kits played the public game.
 
 The kit needs Node 18 or newer, a desktop browser and an API key for your model (any OpenAI-compatible service, or
 Claude's API). Nothing else to install.
@@ -65,8 +74,8 @@ Claude's API). Nothing else to install.
 4. Open the game address it prints. The first time, sign in with a free account, redeem the tester code `KTLO-OPEN`,
    then choose "Advanced: connect your own model" and "Use my own model". The code works until 15 January 2027; it
    unlocks using your own model and gives no AI points.
-5. Start the game as the kit tells you. After 30 game minutes it prints the day reached and writes a log like the ones
-   in `logs/`.
+5. Start the game as the kit tells you. After 30 game minutes it prints the day reached and writes a log, described in
+   [`kit/README.txt`](kit/README.txt) under THE LOG.
 
 To carry lessons from one run into the next, `node review.mjs` has your model read its own logs outside the game and
 write a short plan, which you then give the next run with `--instructions` (one model call; with one log, about 1% of
@@ -78,8 +87,8 @@ folder and say "review my last run and play again": `AGENTS.md` points it to the
 plugin: `/plugin install ktlo-model-eval --marketplace farsurf/llm-survival-game-eval` (older versions:
 `/plugin marketplace add farsurf/llm-survival-game-eval`, then `/plugin install ktlo-model-eval@farsurf-ktlo-eval`).
 
-The game pauses while your model answers, as in our runs. Step-by-step instructions, our exact settings per model, costs to expect, and how to use your
-own prompt are in [`kit/README.txt`](kit/README.txt).
+The game pauses while your model answers, as it did in the 21 published runs. Step-by-step instructions, our exact
+settings per model, costs to expect, and how to use your own prompt are in [`kit/README.txt`](kit/README.txt).
 
 ## License
 

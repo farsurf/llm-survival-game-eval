@@ -6,7 +6,7 @@
 // what connect the two. When to ask, what to send and how to read the answer are in brain.cjs.
 //
 // What the site's game can do is read from the site at the start, because games differ by version:
-//   pause   the game waits while the model is asked (how our runs were played); without it the game keeps running
+//   pause   the game waits while the model is asked (how our published runs were played); without it the game keeps running
 //   room    a run played alone cannot be connected reliably, so it is played in a room with only you in it
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,7 +34,7 @@ The API key is read from the environment variable PILOT_API_KEY.
   --call-timeout-s N    give up on one model call after N seconds and ask again (default 45)
   --wait-minutes N      stop when the game page has said nothing for N minutes (default 30; 0: wait for ever)
   --site URL            game address (default https://ktlo.farsurf.com/pin8d01, the frozen copy of the game)
-  --code C --key K      reuse the code and key of an earlier game address`;
+  --code C --key K      reuse an earlier code and key; still open the address printed now, not the earlier one`;
 
 const KNOWN = ['--api', '--model', '--provider', '--seed', '--think', '--max-tokens', '--system', '--instructions', '--minutes', '--log', '--call-timeout-s', '--wait-minutes', '--site', '--code', '--key'];
 const args = process.argv.slice(2);
@@ -59,7 +59,8 @@ if (!API) die('--api is required: the full chat completions URL, e.g. https://ap
 const THINK = opt('--think', 'low');
 if (!['low', 'medium', 'high', 'off', 'none'].includes(THINK)) die('--think is low, medium, high, off or none');
 const MAX_TOKENS = num('--max-tokens', PROVIDER === 'anthropic' ? 8000 : 2000);
-const SITE = opt('--site', 'https://ktlo.farsurf.com/pin8d01').replace(/\/$/, '');
+const FROZEN = 'https://ktlo.farsurf.com/pin8d01';
+const SITE = opt('--site', FROZEN).replace(/\/$/, '');
 // the game server's address is the site's root, also when the game page is in a folder under it
 const SERVER = new URL(SITE).origin;
 const SEED = num('--seed', 4242);
@@ -253,9 +254,12 @@ function keepAwake() {
   });
 }
 
-log({ config: { site: SITE, pause_while_thinking: CAN_PAUSE, played_in_a_room: NEEDS_ROOM, seed: SEED, provider: PROVIDER, model: MODEL, think: THINK, max_tokens: MAX_TOKENS, minutes: MINUTES, system: opts['--system'] ? path.basename(opts['--system']) : 'default', instructions: TASK } });
+log({ config: { started: new Date().toISOString(), site: SITE, pause_while_thinking: CAN_PAUSE, played_in_a_room: NEEDS_ROOM, seed: SEED, provider: PROVIDER, model: MODEL, think: THINK, max_tokens: MAX_TOKENS, minutes: MINUTES, system: opts['--system'] ? path.basename(opts['--system']) : 'default', instructions: TASK } });
+console.log(SITE === FROZEN
+  ? `\nPlaying the frozen copy of the game (${FROZEN}). Compare this score only with other runs on this copy, played after its fix of 19 December 2026, 18:45 UTC (README.txt, READ THIS FIRST).`
+  : `\nNOTE: ${SITE} is not the frozen copy this kit plays by default (${FROZEN}). The game there can differ, and so can the rulebook in this kit: do not compare this score with runs on the frozen copy, or with other runs there unless you know that game has not changed between them.`);
 console.log(CAN_PAUSE
-  ? '\nThis game pauses while your model is answering, as in our runs.'
+  ? '\nThis game pauses while your model is answering, as it did in our published runs.'
   : '\nThis game does NOT pause while your model is answering: it keeps running, so a slower model gets fewer decisions.\nOur published results were played with the pause.');
 if (!NEEDS_ROOM) {
   console.log(`\nOpen this address in your browser, then press Play (read README.txt first if this is your first run):\n\n  ${PAGE}\n`);
@@ -310,7 +314,7 @@ while (true) {
     // while the game still waits: once sent, the game plays it and its clock goes on.
     if (CAN_PAUSE && !warnedNoPause && out.ms > 4000) {
       const now = await getState().catch(() => null);
-      if (now?.state && now.state.t - st.t >= 4) { warnedNoPause = true; console.log('WARNING: the game kept running while your model was answering. This run is not comparable with ours.'); log({ t: Date.now() - t0, warning: 'game did not pause' }); }
+      if (now?.state && now.state.t - st.t >= 4) { warnedNoPause = true; console.log('WARNING: the game kept running while your model was answering. Do not compare this run with any other.'); log({ t: Date.now() - t0, warning: 'game did not pause' }); }
     }
     parsed = brain.parse(out.text);
     await send(parsed.actions, parsed.thought || null, parsed.note);

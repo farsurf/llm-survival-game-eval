@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Turn the logs of your own runs into instructions for your next run. Node 18 or newer, no packages to install.
 //
-// Your model reads, outside the game, the rules and guide it played with, the instructions it was given and your run
+// Your model reads, outside the game, this kit's rules and guide, the instructions it was given and your run
 // logs, and writes a plan. You then start the next run with that plan: node run.mjs ... --instructions <plan file>.
 // One model call. The words sent to the model are in prompts/review.txt.
 import fs from 'node:fs';

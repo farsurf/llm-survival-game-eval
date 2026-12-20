@@ -9,7 +9,7 @@
     {
       "name": "ktlo-model-eval",
       "source": "./kit",
-      "description": "Run your own AI model in the game Keep the Lights On, review its last run, and play the next run with the plan the review writes."
+      "description": "Run your own AI model on a frozen copy of the game Keep the Lights On, review its last run, and play the next run with the plan the review writes."
     }
   ]
 }

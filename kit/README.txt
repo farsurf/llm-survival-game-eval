@@ -1,24 +1,34 @@
 RUN YOUR OWN AI IN "KEEP THE LIGHTS ON"
 =======================================
 
-Your model plays the zombie town alone for 30 game minutes, with the same rulebook, task and turn-taking rules as our
-model comparison. The score is the day shown on screen at the end.
+Your model plays the zombie town alone for 30 game minutes on a frozen copy of the game (a later version than the one
+in our published runs), with that copy's rulebook and the same task and turn-taking rules as our model comparison. The
+score is the day shown on screen at the end.
 
 
-READ THIS FIRST: THE PUBLIC GAME IS NOT QUITE WHAT WE TESTED ON
----------------------------------------------------------------
+READ THIS FIRST: WHICH VERSION OF THE GAME YOU PLAY
+---------------------------------------------------
 - The game pauses while your model is answering, as in our published runs, so a slow model loses nothing by being slow.
   The program says so when it starts. After each question is sent, the game can run on for a second or two before it
   stops; it then stays stopped until the answer arrives. If an answer takes longer than 4 seconds and the game clock
-  moved 4 seconds or more meanwhile, the program prints a WARNING: that run is not comparable with ours.
+  moved 4 seconds or more meanwhile, the program prints a WARNING: do not compare that run with any other.
 - The kit plays a frozen copy of the game, https://ktlo.farsurf.com/pin8d01/ (the release of 18 December 2026), so
-  updates to the public game do not change your results. It is not the exact version of our 21 published runs: it shows
-  an AI a little less than that version did (for example, not the day multiplier).
-- One fix went into the frozen copy on 20 December 2026. Before it, the zombie holding the key to the school library
-  (where Dr. Reyes is), the aquarium cold room or the fairground office was locked back behind its door when it came
-  out, so those three serum steps could not be finished. Nothing else in the frozen copy changed. A run on the frozen
-  copy from before the fix is not comparable with one after it; our 21 published runs were played before the fault
-  existed. You do not need a new kit: the address is the same.
+  updates to the public game do not change your results. It is a later version than the one in our 21 published runs
+  (the game as it was on 11 December 2026): the serum steps and circuit boards work differently, and the rulebook with
+  them. Do not compare a score from the kit with our published table.
+- Scores from the kit are comparable with each other when both runs were played on the frozen copy after its fix of
+  19 December 2026, 18:45 UTC (see the last point of this list). A kit log says where its run was played: "site" in its
+  first line, "config", and in newer logs in its last line too. Newer logs also say when: "started" in the first line.
+  In older ones the time in the file name is UTC; one you named yourself with --log holds no date. If --log pointed to
+  a file that already existed, the new run was added at its end: the last "config" line is the one that counts.
+- Is your kit an old one? If its folder has no review.mjs, yes: download it again. Old kits played the public game,
+  https://ktlo.farsurf.com, which keeps changing: do not compare those runs with runs on the frozen copy or with each
+  other.
+- One fix went into the frozen copy on 19 December 2026, by 18:45 UTC. Before it, the zombie holding the key to the
+  school library (where Dr. Reyes is), the aquarium cold room or the fairground office was locked back behind its door
+  when it came out, so those three serum steps could not be finished. Nothing else in the frozen copy changed. A run
+  on the frozen copy from before the fix is not comparable with one after it; our 21 published runs were played before
+  the fault existed. A kit that plays the frozen copy needs no update for this: the address is the same.
 
 
 WHAT YOU NEED
@@ -112,14 +122,15 @@ cost from under 1 US dollar to about 36 US dollars each, depending on the model.
 
 WHAT REPRODUCES AND WHAT DOES NOT
 ---------------------------------
-The same as ours: the manual and player's guide (prompts/manual.txt, prompts/guide.md), the task (prompts/task.txt),
-the rules for when the model is asked and what the program sends it, the three maps, the 30 game minutes and the score.
+The same as in our 21 runs: the manual (prompts/manual.txt), the task (prompts/task.txt), the rules for when the model
+is asked and what the program sends it, the three maps, the 30 game minutes and the score.
 
 Not the same, or not guaranteed:
 - A model's answers differ from run to run. We ran each model ONCE on each map. Your day will very likely differ from
   ours, and a few days either way says nothing about which model is better.
-- The game is updated continuously. Our runs used the game as it was on 11 December 2026. What the character can do and
-  what an AI is told about it can differ, and the rulebook may mention something the public game does not have yet.
+- The version of the game. Our runs used the game as it was on 11 December 2026; the kit plays the frozen copy of the
+  release of 18 December 2026. The serum steps and circuit boards work differently there, and the player's guide
+  (prompts/guide.md) is the frozen copy's. The one our runs used is in the repository's top folder, prompts/guide.md.
 - Model services can change what is behind a model name.
 
 
@@ -131,7 +142,8 @@ YOUR OWN PROMPT OR TASK
 The task is added after the system prompt, under the line "THE PERSON'S INSTRUCTIONS TO YOU (follow them):", also when
 you use your own system prompt. Text typed into the game's own character box is ignored.
 
-The easiest start is a copy of our rulebook that you then edit:
+The easiest start is a copy of this kit's rulebook that you then edit. Run this in the kit folder (not in the
+repository's top folder, whose prompts/ is the rulebook of our published runs):
 
      cat prompts/manual.txt prompts/guide.md > my-system.txt
      (Windows PowerShell:  Get-Content prompts/manual.txt, prompts/guide.md -Encoding UTF8 | Set-Content my-system.txt -Encoding UTF8)
@@ -181,9 +193,9 @@ To carry what your model learned in one run into the next, do it in two steps. D
      node review.mjs --api https://api.openai.com/v1/chat/completions --model MODEL_NAME run-MODEL_NAME-map4242-....jsonl
      (or --provider anthropic, as for run.mjs; the key is PILOT_API_KEY again)
 
-     It sends the rulebook (prompts/manual.txt + prompts/guide.md), the instructions those runs had (prompts/task.txt,
-     or --instructions FILE if you used your own) and the logs you name, and writes plan-<model>-<time>.txt.
-     The words it sends are in prompts/review.txt.
+     It sends this kit's rulebook (prompts/manual.txt + prompts/guide.md), the instructions those runs had
+     (prompts/task.txt, or --instructions FILE if you used your own) and the logs you name, and writes
+     plan-<model>-<time>.txt. The words it sends are in prompts/review.txt.
 
   2. Play the next run with that plan as its instructions:
 
